@@ -13,6 +13,7 @@
   var height = 0;
   var dpr = 1;
   var particles = [];
+  var sparks = [];
   var strength = 0;
   var targetStrength = 0;
   var lastProgress = 0;
@@ -23,10 +24,13 @@
 
   var ghostEl = null;
   var ghostTimer = null;
-  var shockEl = null;
-  var shockTimer = null;
+  var shockRings = [];
+  var ringTimers = [];
   var flashEl = null;
   var flashTimer = null;
+  var raysEl = null;
+  var raysTimer = null;
+  var shakeTimer = null;
 
   function rand(min, max) {
     return min + Math.random() * (max - min);
@@ -60,6 +64,34 @@
     canvas.style.height = height + "px";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (particles.length === 0) createParticles();
+  }
+
+  function drawSparks(dt) {
+    if (sparks.length === 0) return;
+    for (var i = sparks.length - 1; i >= 0; i -= 1) {
+      var s = sparks[i];
+      s.age += dt;
+      if (s.age >= s.life) {
+        sparks.splice(i, 1);
+        continue;
+      }
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.vx *= Math.exp(-dt * 1.8);
+      s.vy = s.vy * Math.exp(-dt * 1.8) + 140 * dt;
+      var fade = 1 - s.age / s.life;
+      var alpha = fade * fade;
+
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.size * 3.4, 0, TAU);
+      ctx.fillStyle = "hsla(" + s.hue + ", 95%, 68%, " + (alpha * 0.34).toFixed(3) + ")";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.size, 0, TAU);
+      ctx.fillStyle = "hsla(" + s.hue + ", 100%, 82%, " + alpha.toFixed(3) + ")";
+      ctx.fill();
+    }
   }
 
   function draw(now) {
@@ -137,6 +169,9 @@
       ctx.fillStyle = "hsla(" + hue + ", " + sat + "%, " + light + "%, " + alpha.toFixed(3) + ")";
       ctx.fill();
     }
+
+    // 陆祖专属金色爆裂火花
+    drawSparks(dt);
   }
 
   function frame(now) {
@@ -177,17 +212,26 @@
       ghostEl.setAttribute("aria-hidden", "true");
       shell.appendChild(ghostEl);
     }
-    if (!shockEl) {
-      shockEl = document.createElement("span");
-      shockEl.className = "fx-shockwave";
-      shockEl.setAttribute("aria-hidden", "true");
-      shell.appendChild(shockEl);
+    if (shockRings.length === 0) {
+      for (var i = 0; i < 3; i += 1) {
+        var ring = document.createElement("span");
+        ring.className = "fx-shockwave fx-ring-" + i;
+        ring.setAttribute("aria-hidden", "true");
+        shell.appendChild(ring);
+        shockRings.push(ring);
+      }
     }
     if (!flashEl) {
       flashEl = document.createElement("div");
       flashEl.className = "fx-flash";
       flashEl.setAttribute("aria-hidden", "true");
       experience.appendChild(flashEl);
+    }
+    if (!raysEl) {
+      raysEl = document.createElement("div");
+      raysEl.className = "fx-rays";
+      raysEl.setAttribute("aria-hidden", "true");
+      shell.appendChild(raysEl);
     }
   }
 
@@ -197,9 +241,98 @@
     element.classList.add("is-active");
   }
 
-  function swapImage(newSrc, oldSrc) {
+  function stopRing(ring, index) {
+    ring.classList.remove("is-active", "is-final");
+    if (ringTimers[index] !== undefined) {
+      clearTimeout(ringTimers[index]);
+      ringTimers[index] = undefined;
+    }
+  }
+
+  function triggerRing(index, final) {
+    var ring = shockRings[index];
+    if (!ring) return;
+    if (ringTimers[index] !== undefined) {
+      clearTimeout(ringTimers[index]);
+      ringTimers[index] = undefined;
+    }
+    ring.classList.toggle("is-final", Boolean(final));
+    restartAnimation(ring);
+    var duration = final ? (index === 0 ? 700 : 1500) : 660;
+    ringTimers[index] = setTimeout(function () {
+      ring.classList.remove("is-active", "is-final");
+      ringTimers[index] = undefined;
+    }, duration);
+  }
+
+  function spawnSparks(count) {
+    if (!ctx) return;
+    var expRect = experience.getBoundingClientRect();
+    var shellRect = shell.getBoundingClientRect();
+    if (shellRect.width === 0 || shellRect.height === 0) return;
+    var cx = shellRect.left - expRect.left + shellRect.width / 2;
+    var cy = shellRect.top - expRect.top + shellRect.height / 2;
+    for (var i = 0; i < count; i += 1) {
+      var angle = (i / count) * TAU + rand(-0.18, 0.18);
+      var speed = rand(180, 520);
+      sparks.push({
+        x: cx + Math.cos(angle) * rand(0, 26),
+        y: cy + Math.sin(angle) * rand(0, 26),
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - rand(20, 120),
+        size: rand(1.2, 3.4),
+        hue: 42 + rand(-12, 12),
+        life: rand(0.65, 1.35),
+        age: 0,
+      });
+    }
+  }
+
+  function playFinalEffects() {
+    // 冲击波：保留原有第一圈，再追加两圈更慢更大的
+    triggerRing(0, true);
+    triggerRing(1, true);
+    triggerRing(2, true);
+
+    // 更强的金色闪光
+    if (flashEl) {
+      flashEl.classList.add("is-final");
+      restartAnimation(flashEl);
+      if (flashTimer !== null) clearTimeout(flashTimer);
+      flashTimer = setTimeout(function () {
+        flashEl.classList.remove("is-active", "is-final");
+        flashTimer = null;
+      }, 980);
+    }
+
+    // 旋转金色光芒
+    if (raysEl) {
+      restartAnimation(raysEl);
+      if (raysTimer !== null) clearTimeout(raysTimer);
+      raysTimer = setTimeout(function () {
+        raysEl.classList.remove("is-active");
+        raysTimer = null;
+      }, 1500);
+    }
+
+    // 冲击震动
+    shell.classList.remove("is-shaking");
+    void shell.offsetWidth;
+    shell.classList.add("is-shaking");
+    if (shakeTimer !== null) clearTimeout(shakeTimer);
+    shakeTimer = setTimeout(function () {
+      shell.classList.remove("is-shaking");
+      shakeTimer = null;
+    }, 720);
+
+    // 金色爆裂火花
+    spawnSparks(72);
+  }
+
+  function swapImage(newSrc, oldSrc, options) {
     if (prefersReducedMotion.matches) return;
     ensureOverlay();
+    var isFinal = Boolean(options && options.final);
 
     if (oldSrc && ghostEl) {
       ghostEl.style.backgroundImage = 'url("' + oldSrc.replace(/["\\]/g, "\\$&") + '")';
@@ -211,19 +344,29 @@
       }, 520);
     }
 
-    restartAnimation(shockEl);
-    if (shockTimer !== null) clearTimeout(shockTimer);
-    shockTimer = setTimeout(function () {
-      shockEl.classList.remove("is-active");
-      shockTimer = null;
-    }, 660);
+    triggerRing(0, isFinal);
 
-    restartAnimation(flashEl);
-    if (flashTimer !== null) clearTimeout(flashTimer);
-    flashTimer = setTimeout(function () {
-      flashEl.classList.remove("is-active");
-      flashTimer = null;
-    }, 560);
+    if (isFinal) {
+      playFinalEffects();
+    } else {
+      if (flashEl) {
+        flashEl.classList.remove("is-final");
+        restartAnimation(flashEl);
+        if (flashTimer !== null) clearTimeout(flashTimer);
+        flashTimer = setTimeout(function () {
+          flashEl.classList.remove("is-active", "is-final");
+          flashTimer = null;
+        }, 560);
+      }
+      stopRing(shockRings[1], 1);
+      stopRing(shockRings[2], 2);
+      if (raysEl) raysEl.classList.remove("is-active");
+      if (raysTimer !== null) {
+        clearTimeout(raysTimer);
+        raysTimer = null;
+      }
+      shell.classList.remove("is-shaking");
+    }
   }
 
   function setStrength(progress) {
