@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#e8e9e5" />
+    <meta name="description" content="拖动滑杆，每到一个节点切换绰号与图片。" />
+    <title>滑动变祖器</title>
+    <link rel="stylesheet" href="styles.css?v=3" />
+  </head>
+  <body>
+    <main id="app">
+      <div class="experience" data-stage="2">
+        <div class="center-content">
+          <header class="masthead">
+            <div>
+              <p class="eyebrow">LIANG INTENSITY CALIBRATOR</p>
+              <h1>滑动变祖器</h1>
+            </div>
+          </header>
+
+          <section class="portrait-zone" aria-labelledby="current-stage-label">
+            <p class="stage-ghost" aria-hidden="true">陆弘近</p>
+            <div class="portrait-shell">
+              <div class="imperial-halo" aria-hidden="true"></div>
+              <img class="portrait-image" alt="当前形态" />
+              <div class="scan-grid" aria-hidden="true"></div>
+              <span class="frame-corner frame-corner--tl" aria-hidden="true"></span>
+              <span class="frame-corner frame-corner--tr" aria-hidden="true"></span>
+              <span class="frame-corner frame-corner--bl" aria-hidden="true"></span>
+              <span class="frame-corner frame-corner--br" aria-hidden="true"></span>
+            </div>
+
+            <div class="stage-readout">
+              <h2 id="current-stage-label" class="stage-name" aria-live="polite">陆弘近</h2>
+            </div>
+          </section>
+
+          <section class="control-panel" aria-label="节点控制">
+            <div class="range-wrap">
+              <div class="tick-track" aria-hidden="true"></div>
+              <input
+                id="strength-slider"
+                class="strength-slider"
+                type="range"
+                min="0"
+                max="5"
+                step="0.001"
+                value="2"
+                aria-label="拖动滑块切换节点"
+              />
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <script src="data.js?v=3"></script>
+    <script src="effects.js?v=3"></script>
+    <script src="app.js?v=3"></script>
+  </body>
+</html>
